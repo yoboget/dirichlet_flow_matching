@@ -16,7 +16,7 @@
 # If you change CHURN or SEEDS, set --array=0-(len(CHURN) * len(SEEDS) - 1).
 # W&B group: sdm_8.0_churn<churn>
 
-CHURN=(0 0.05 0.25 0.5)
+CHURN=(0)
 SEEDS=(0 1 2)
 
 N_CHURN=${#CHURN[@]}
@@ -40,4 +40,4 @@ srun apptainer exec --nv \
   --ckpt workdir/promo_diri_2024-01-31_10-49-42/epoch=14-step=10380-Copy1.ckpt \
   --flow_method sdm \
   --churn "$C" \
-  --alpha_max 8
+  --alpha_max 32
