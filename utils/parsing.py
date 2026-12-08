@@ -88,7 +88,7 @@ def parse_train_args():
     parser.add_argument("--clean_cls_model", choices=['mlp', 'cnn', 'transformer', 'deepflybrain'], default='cnn')
     parser.add_argument("--clean_data", action="store_true", help='do not noise to the model input. E.g. for training a clean calssifier.')
     parser.add_argument("--mode", choices=['distill', 'dirichlet', 'riemannian', 'mlm', 'ardm', 'lrar', 'cdcd', 'ppl_eval'], default='dirichlet')
-    parser.add_argument("--flow_method", choices=['original', 'cdf_trick', 'unsid', 'tuned'], default='unsid')
+    parser.add_argument("--flow_method", choices=['original', 'cdf_trick', 'unsid', 'tuned', 'sdm'], default='unsid')
     parser.add_argument("--simplex_spacing", type=int, default=1000, help='deprecated, has no influence')
     parser.add_argument("--prior_pseudocount", type=float, default=2, help='hyperparameter for expand_simplex function. Can be kept at 2 and should not matter much.')
     parser.add_argument("--dropout", type=float, default=0.0)
@@ -117,6 +117,10 @@ def parse_train_args():
                         help='eta: how to get the conditional x_{t+h} | x_1. 0 = conditional quantile map '
                              '(deterministic), 1 = total resampling from the conditional Dirichlet, in between = '
                              'partial resampling (eta <= 0 is also deterministic)')
+    parser.add_argument("--churn", type=float, default=1.,
+                        help="'sdm' sampler (Simplex Diffusion Models, Algorithm 2), in [0, 1]: the fraction of x_t "
+                             "forgotten at each step. 1 = a fresh sample from the conditional Dirichlet (= 'unsid'), "
+                             "0 = x_u = W x_t + (1 - W) e_x0")
     # Deprecated names, kept so that old launch scripts still work. Converted to lambd_ / eta below.
     parser.add_argument("--sampling_score", type=float, default=None, help='deprecated: same as --lambd_')
     parser.add_argument("--flow_score", type=float, default=None, help='deprecated: --eta = 1 - flow_score')

@@ -118,6 +118,12 @@ def print_metric(mean, std, param_values, decimals=1):
         print(text)
 
 
+# runs_groups = [fetch_group_runs('yobo', 'Promoter3', 'tuned', 8, e, e) for e in (0.05, 0.25, 0.5, 0.75, 0.95, 1.0)]
+# mean, std = extract_runs_metric(runs_groups, 'val_sp-mse')
+# etas = (0.05, 0.25, 0.5, 0.75, 0.95, 1.0)
+# print_metric(mean, std, etas, decimals=4)
+
+
 etas = (0.0, 0.05, 0.25, 0.5, 0.75, 0.95, 1.0)
 lambdas = (0.0, 0.1, 1.0, 10.0, 100.0, math.inf)
 lambda_labels = (0.0, 0.1, 1.0, 10.0, 100.0, '+inf')

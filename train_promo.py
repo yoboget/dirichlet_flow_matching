@@ -18,11 +18,12 @@ torch.cuda.set_device(0)
 pl.seed_everything(args.seed, workers=True)
 
 if args.wandb:
+    _sampler_tag = f'_churn{args.churn}' if args.flow_method == 'sdm' else f'_lambda{args.lambd_}_eta{args.eta}'
     wandb.init(
         settings=wandb.Settings(start_method="fork"),
         project="Promoter3",
-        name=f'{args.flow_method}_{args.alpha_max}_lambda{args.lambd_}_eta{args.eta}_seed{args.seed}',
-        group=f'{args.flow_method}_{args.alpha_max}_lambda{args.lambd_}_eta{args.eta}',
+        name=f'{args.flow_method}_{args.alpha_max}{_sampler_tag}_seed{args.seed}',
+        group=f'{args.flow_method}_{args.alpha_max}{_sampler_tag}',
         config=args,
         mode='online'
     )

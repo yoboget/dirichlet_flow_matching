@@ -13,7 +13,7 @@ from torch.distributions import Categorical, Dirichlet
 
 from utils.esm import upgrade_state_dict
 from utils.flow_utils import (DirichletConditionalFlow, expand_simplex, simplex_proj, get_wasserstein_dist, update_ema,
-                              sample_cond_prob_path, BetaTable, partial_resampling)
+                              sample_cond_prob_path, BetaTable, partial_resampling, sdm_step)
 
 from lightning_modules.general_module import GeneralModule
 from utils.logging import get_logger
@@ -227,6 +227,8 @@ class PromoterModule(GeneralModule):
                     alpha = 1 + scale * k_one_hot
                     xt = Dirichlet(alpha).sample().to(self.device)
 
+            elif args.flow_method == 'sdm':
+                xt = sdm_step(xt, out_probs, s.item(), t.item(), args.churn)
             elif args.flow_method == 'tuned':
                 eps = 10e-15
                 k = xt.size(-1)

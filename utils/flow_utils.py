@@ -662,3 +662,50 @@ def partial_resampling(
     # 4. Back to the simplex.
     G_new = G_new / G_new.sum(dim=-1, keepdim=True)
     return G_new
+
+
+def _gamma0(conc):
+    """Gamma(conc, 1) draws, with Gamma(0) = 0 (point mass at 0) where conc = 0."""
+    pos = conc > 0
+    return torch._standard_gamma(torch.where(pos, conc, torch.ones_like(conc))) * pos
+
+
+def sdm_step(z_t, p_z1, alpha_t, alpha_u, churn):
+    """
+    One backward step of SDM (Simplex Diffusion Models, Deschenaux et al. 2026, Algorithm 2) on the Dirichlet path
+    to the uniform prior, from alpha_t to alpha_u >= alpha_t (towards the data). Port of ModeFlowGraph's
+    utils.noising.sdm_step. Here z_t | x0 ~ Dir(1 + (alpha_t - 1) e_x0), i.e. lam_t = alpha_t - 1 in its notation.
+    With beta_t = 1 + lam_t e_x0, c_t = k + lam_t and rho = 1 - churn:
+      1. x0 ~ p(z_1 | z_t), one class per position;
+      2. B_i ~ Beta(rho beta_t,i, (1 - rho) beta_t,i), P = B * z_t / sum_j B_j z_t,j   (partial forgetting of z_t);
+      3. W ~ Beta(rho c_t, c_u - rho c_t), V ~ Dir(beta_u - rho beta_t);
+      4. z_u = W P + (1 - W) V.
+    Given x0 and z_t ~ Dir(beta_t), z_u ~ Dir(beta_u) exactly. churn 1: z_u ~ Dir(1 + lam_u e_x0) afresh (the
+    'unsid' sampler); churn 0: z_u = W z_t + (1 - W) e_x0, W ~ Beta(k + lam_t, lam_u - lam_t).
+    Args:
+        z_t: (..., k) points on the simplex. p_z1: (..., k) prediction. alpha_t, alpha_u: floats >= 1.
+        churn: float in [0, 1].
+    Returns:
+        (..., k) points on the simplex, same dtype as z_t.
+    """
+    k = z_t.size(-1)
+    lam_t, lam_u = float(alpha_t) - 1., float(alpha_u) - 1.
+    rho = 1. - churn
+    z = z_t.double()
+    x0 = F.one_hot(torch.distributions.Categorical(probs=p_z1.double().clamp_min(0)).sample(), k).double()
+    beta_t = 1. + lam_t * x0
+    # 2. B_i ~ Beta(rho beta_t,i, (1 - rho) beta_t,i); P = z_t when every B_i z_t,i = 0 (rho = 0: W = 0 below)
+    g1, g2 = _gamma0(rho * beta_t), _gamma0((1. - rho) * beta_t)
+    bz = g1 / (g1 + g2) * z
+    norm = bz.sum(-1, keepdim=True)
+    P = torch.where(norm > 0, bz / norm.clamp_min(1e-300), z)
+    # 3. W ~ Beta(rho c_t, c_u - rho c_t) (c_u >= c_t: alpha increasing), V ~ Dir(beta_u - rho beta_t), V = e_x0 when
+    #    all its concentrations vanish (rho = 1 and alpha_u = alpha_t: then W = 1)
+    shape = z.shape[:-1]
+    ga = _gamma0(torch.full(shape, rho * (k + lam_t), dtype=z.dtype, device=z.device))
+    gb = _gamma0(torch.full(shape, max(k + lam_u - rho * (k + lam_t), 0.), dtype=z.dtype, device=z.device))
+    W = (ga / (ga + gb).clamp_min(1e-300)).unsqueeze(-1)
+    gv = _gamma0((1. - rho) + (lam_u - rho * lam_t) * x0)
+    gv_sum = gv.sum(-1, keepdim=True)
+    V = torch.where(gv_sum > 0, gv / gv_sum.clamp_min(1e-300), x0)
+    return (W * P + (1. - W) * V).to(z_t.dtype)
